@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for a polished, light theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Removes blue tap highlight on mobile */
+        }
+        .calculator-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.25rem; /* Increased gap */
+        }
+        .btn {
+            @apply w-full h-20 sm:h-24 text-3xl sm:text-4xl font-medium rounded-2xl flex items-center justify-center transition-all duration-200 ease-in-out; /* Increased size and text */
+            @apply focus:outline-none focus:ring-4 focus:ring-opacity-50;
+            @apply shadow-md border border-slate-200;
+            /* Add a subtle lift on hover */
+            @apply hover:-translate-y-0.5 hover:shadow-lg;
+        }
+        .btn-num {
+            @apply bg-white text-gray-800 hover:bg-slate-50 focus:ring-slate-300;
+        }
+        .btn-op {
+            @apply bg-blue-500 text-white hover:bg-blue-600 focus:ring-blue-400;
+        }
+        .btn-func {
+            @apply bg-slate-200 text-gray-800 hover:bg-slate-300 focus:ring-slate-400;
+        }
+        /* Style for the button currently focused via keyboard navigation */
+        .keyboard-focused {
+            @apply ring-4 ring-opacity-75 ring-sky-400;
+        }
+        /* Tooltip for showing answer on hover */
+        #answer-tooltip {
+            position: absolute;
+            display: none;
+            background-color: #1f2937; /* bg-gray-800 */
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 1rem;
+            pointer-events: none; /* Prevents the tooltip from interfering with mouse events */
+            z-index: 100;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: opacity 0.2s;
+        }
+        /* Message for "Answer Copied" */
+        #copy-message {
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+        /* Style for the expression display to prevent wrapping and enable scrolling */
+        #expression-display {
+            white-space: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none; /* Hide by default for Firefox */
+            -ms-overflow-style: none;  /* Hide for IE and Edge */
+        }
+        #expression-display::-webkit-scrollbar {
+            display: none; /* Hide by default for Chrome, Safari */
+            height: 8px; /* Give it some thickness */
+        }
+
+        /* On hover of the parent display container, show the scrollbar */
+        #display:hover #expression-display {
+            scrollbar-width: thin; /* Show for Firefox */
+            scrollbar-color: #a1a1aa #f1f5f9; /* thumb color, track color */
+        }
+        #display:hover #expression-display::-webkit-scrollbar {
+            display: block; /* Show for Chrome, Safari */
+        }
+
+        /* Style the scrollbar for a better look */
+        #expression-display::-webkit-scrollbar-track {
+            background: #f1f5f9; /* bg-slate-100 */
+            border-radius: 4px;
+        }
+        #expression-display::-webkit-scrollbar-thumb {
+            background-color: #a1a1aa; /* zinc-400 */
+            border-radius: 4px;
+            border: 2px solid #f1f5f9; /* Add a border to match the track */
+        }
+        #expression-display::-webkit-scrollbar-thumb:hover {
+            background-color: #71717a; /* zinc-500 */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-lg mx-auto bg-slate-200/80 backdrop-blur-sm rounded-3xl shadow-2xl p-8 space-y-8">
+        <!-- Calculator Display -->
+        <div id="display-container" class="relative">
+            <div id="display" class="w-full bg-slate-100 text-gray-800 text-right rounded-xl p-4 cursor-pointer shadow-inner overflow-hidden">
+                <div id="expression-display" class="text-gray-500 text-3xl h-11">0</div>
+                <!-- Wrapper for the result text to handle scaling -->
+                <div id="result-display-wrapper" class="h-16 flex justify-end items-center">
+                    <span id="result-display" class="font-bold text-6xl" style="white-space: nowrap; transform-origin: right center;">0</span>
+                </div>
+            </div>
+            <!-- "Answer Copied" Message -->
+            <div id="copy-message" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none">
+                Answer Copied!
+            </div>
+        </div>
+
+        <!-- Calculator Buttons -->
+        <div id="calculator-buttons" class="calculator-grid">
+            <button data-key="Escape" data-value="AC" class="btn btn-func">AC</button>
+            <button data-key="Backspace" data-value="DEL" class="btn btn-func">DEL</button>
+            <button data-key="%" data-value="%" class="btn btn-func">%</button>
+            <button data-key="/" data-value="÷" class="btn btn-op">÷</button>
+
+            <button data-key="7" data-value="7" class="btn btn-num">7</button>
+            <button data-key="8" data-value="8" class="btn btn-num">8</button>
+            <button data-key="9" data-value="9" class="btn btn-num">9</button>
+            <button data-key="*" data-value="×" class="btn btn-op">×</button>
+            
+            <button data-key="4" data-value="4" class="btn btn-num">4</button>
+            <button data-key="5" data-value="5" class="btn btn-num">5</button>
+            <button data-key="6" data-value="6" class="btn btn-num">6</button>
+            <button data-key="-" data-value="-" class="btn btn-op">−</button>
+
+            <button data-key="1" data-value="1" class="btn btn-num">1</button>
+            <button data-key="2" data-value="2" class="btn btn-num">2</button>
+            <button data-key="3" data-value="3" class="btn btn-num">3</button>
+            <button data-key="+" data-value="+" class="btn btn-op">+</button>
+
+            <button data-key="0" data-value="0" class="btn btn-num col-span-2">0</button>
+            <button data-key="." data-value="." class="btn btn-num">.</button>
+            <button data-key="Enter" data-value="=" class="btn btn-op">=</button>
+        </div>
+    </div>
+
+    <!-- Tooltip for showing answer on hover -->
+    <div id="answer-tooltip"></div>
+
+    <script>
+        // --- DOM Element Selection ---
+        const resultTextElement = document.getElementById('result-display');
+        const resultWrapperElement = document.getElementById('result-display-wrapper');
+        const expressionTextElement = document.getElementById('expression-display');
+        const displayContainer = document.getElementById('display-container');
+        const display = document.getElementById('display');
+        const answerTooltip = document.getElementById('answer-tooltip');
+        const copyMessage = document.getElementById('copy-message');
+        const buttons = Array.from(document.querySelectorAll('#calculator-buttons button'));
+
+        // --- State Variables ---
+        let expression = '0';
+        let focusedButtonIndex = 0;
+
+        // --- Core Calculator Logic ---
+
+        function allClear() {
+            expression = '0';
+            updateDisplay();
+        }
+
+        function deleteLast() {
+            if (expression.length <= 1) {
+                allClear();
+            } else {
+                expression = expression.slice(0, -1);
+            }
+            updateDisplay();
+        }
+
+        function appendInput(input) {
+            if (expression === '0' || expression === 'Error') {
+                expression = '';
+            }
+
+            const lastChar = expression.slice(-1);
+            const isLastCharOperator = ['+', '-', '×', '÷'].includes(lastChar);
+            const isInputOperator = ['+', '-', '×', '÷'].includes(input);
+
+            if (isLastCharOperator && isInputOperator) {
+                expression = expression.slice(0, -1) + input;
+            } else {
+                expression += input;
+            }
+            updateDisplay();
+        }
+
+        function handleEquals() {
+            const result = calculateLiveResult(expression);
+            if (result !== 'Error') {
+                expression = result;
+                updateDisplay();
+            }
+        }
+
+        function handlePercentage() {
+            const result = calculateLiveResult(expression);
+            if (result !== 'Error') {
+                expression = String(parseFloat(result) / 100);
+                updateDisplay();
+            }
+        }
+
+        function calculateLiveResult(expr) {
+            if (!expr) return '0';
+            let tempExpr = expr;
+            const lastChar = tempExpr.slice(-1);
+
+            if (['+', '-', '×', '÷', '.'].includes(lastChar)) {
+                tempExpr = tempExpr.slice(0, -1);
+            }
+            
+            if (tempExpr === '' || tempExpr === '-') return '0';
+
+            try {
+                const evaluatableExpression = tempExpr.replace(/×/g, '*').replace(/÷/g, '/');
+                const sanitizedExpression = evaluatableExpression.replace(/[^-()\d/*+.]/g, '');
+                if (sanitizedExpression !== evaluatableExpression) throw new Error("Invalid characters");
+
+                const result = new Function('return ' + sanitizedExpression)();
+                return isFinite(result) ? String(parseFloat(result.toPrecision(12))) : 'Error';
+            } catch (error) {
+                return 'Error';
+            }
+        }
+
+        // --- Display and UI Update ---
+
+        function updateDisplay() {
+            const liveResult = calculateLiveResult(expression);
+            
+            expressionTextElement.innerText = formatExpressionForDisplay(expression);
+            resultTextElement.innerText = formatNumber(liveResult);
+            
+            expressionTextElement.scrollLeft = expressionTextElement.scrollWidth;
+            
+            // Use requestAnimationFrame to ensure scaling happens after the browser has rendered the text
+            requestAnimationFrame(() => {
+                adjustScale(resultTextElement, resultWrapperElement);
+            });
+        }
+        
+        /**
+         * Adjusts the scale of the text element to fit its wrapper using CSS transform.
+         * This is more reliable than changing font size.
+         */
+        function adjustScale(textElement, wrapperElement) {
+            // Reset scale to get the true, unscaled width of the text
+            textElement.style.transform = 'scaleX(1)';
+            
+            const textWidth = textElement.scrollWidth;
+            const containerWidth = wrapperElement.clientWidth;
+            
+            // If the text's natural width is greater than its container, calculate and apply a scale factor
+            if (textWidth > containerWidth) {
+                const scale = containerWidth / textWidth;
+                textElement.style.transform = `scaleX(${scale})`;
+            }
+        }
+
+        function formatNumber(numberString) {
+            if (numberString === 'Error') return 'Error';
+            if (numberString === null || numberString === undefined || numberString === '') return '';
+            const [integerPart, decimalPart] = numberString.toString().split('.');
+            const integerDisplay = parseFloat(integerPart).toLocaleString('en', { maximumFractionDigits: 0 });
+            return decimalPart != null ? `${integerDisplay}.${decimalPart}` : integerDisplay;
+        }
+
+        function formatExpressionForDisplay(expr) {
+            if (expr === 'Error') return 'Error';
+            return expr.replace(/([+÷×-])/g, ' $1 ');
+        }
+        
+        // --- Event Handlers ---
+
+        function handleButtonClick(e) {
+            const button = e.target.closest('button');
+            if (!button) return;
+            const { value } = button.dataset;
+            processInput(value);
+        }
+        
+        function processInput(value) {
+            if (value === 'AC') allClear();
+            else if (value === 'DEL') deleteLast();
+            else if (value === '=') handleEquals();
+            else if (value === '%') handlePercentage();
+            else appendInput(value);
+        }
+
+        function handleKeyDown(e) {
+            const keyMap = { '/': '÷', '*': '×' };
+            const mappedKey = keyMap[e.key] || e.key;
+            
+            if (['/', '*'].includes(e.key)) e.preventDefault();
+            
+            if (e.key === 'Delete') {
+                e.preventDefault();
+                allClear();
+                const acButton = buttons.find(b => b.dataset.value === 'AC');
+                if (acButton) {
+                    acButton.classList.add('scale-95', 'bg-sky-400');
+                    setTimeout(() => acButton.classList.remove('scale-95', 'bg-sky-400'), 150);
+                }
+                return;
+            }
+            
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                updateFocusedButton(e.key);
+                return;
+            }
+
+            if (e.key === 'Enter' || e.key === ' ') {
+                 e.preventDefault();
+                 const focusedButton = buttons.find(b => b.dataset.key === e.key || b.dataset.value === '=');
+                 focusedButton.click();
+                 focusedButton.classList.add('scale-95');
+                 setTimeout(() => focusedButton.classList.remove('scale-95'), 150);
+                 return;
+            }
+
+            const button = buttons.find(b => b.dataset.key === e.key || b.dataset.value === mappedKey);
+            if (button) {
+                processInput(button.dataset.value);
+                button.classList.add('scale-95', 'bg-sky-400');
+                setTimeout(() => button.classList.remove('scale-95', 'bg-sky-400'), 150);
+            }
+        }
+        
+        function updateFocusedButton(key) {
+            buttons[focusedButtonIndex].classList.remove('keyboard-focused');
+            const colCount = 4;
+            switch(key) {
+                case 'ArrowLeft': focusedButtonIndex = (focusedButtonIndex > 0) ? focusedButtonIndex - 1 : buttons.length - 1; break;
+                case 'ArrowRight': focusedButtonIndex = (focusedButtonIndex < buttons.length - 1) ? focusedButtonIndex + 1 : 0; break;
+                case 'ArrowUp': focusedButtonIndex = (focusedButtonIndex - colCount >= 0) ? focusedButtonIndex - colCount : buttons.length - (colCount - (focusedButtonIndex % colCount)); break;
+                case 'ArrowDown': focusedButtonIndex = (focusedButtonIndex + colCount < buttons.length) ? focusedButtonIndex + colCount : (focusedButtonIndex % colCount); break;
+            }
+            buttons[focusedButtonIndex].classList.add('keyboard-focused');
+            buttons[focusedButtonIndex].focus();
+        }
+        
+        function copyToClipboard() {
+            const result = resultTextElement.innerText;
+            if (result === 'Error' || result === '') return;
+            navigator.clipboard.writeText(result.replace(/,/g, '')).then(() => {
+                copyMessage.style.opacity = '1';
+                copyMessage.style.transform = 'scale(1) translate(-50%, -50%)';
+                setTimeout(() => {
+                    copyMessage.style.opacity = '0';
+                    copyMessage.style.transform = 'scale(0.8) translate(-50%, -50%)';
+                }, 1500);
+            });
+        }
+
+        // --- Event Listeners Initialization ---
+        document.addEventListener('keydown', handleKeyDown);
+        document.getElementById('calculator-buttons').addEventListener('click', handleButtonClick);
+        
+        display.addEventListener('click', copyToClipboard);
+        displayContainer.addEventListener('mouseenter', () => {
+            const result = resultTextElement.innerText;
+            if (result !== 'Error' && result !== '') {
+                answerTooltip.style.display = 'block';
+                answerTooltip.style.opacity = '1';
+            }
+        });
+        displayContainer.addEventListener('mouseleave', () => {
+            answerTooltip.style.opacity = '0';
+            setTimeout(() => answerTooltip.style.display = 'none', 200);
+        });
+        displayContainer.addEventListener('mousemove', (e) => {
+            answerTooltip.textContent = `Copy: ${resultTextElement.innerText}`;
+            answerTooltip.style.left = `${e.pageX + 15}px`;
+            answerTooltip.style.top = `${e.pageY + 15}px`;
+        });
+        
+        // --- Initial Setup ---
+        allClear();
+        buttons[focusedButtonIndex].classList.add('keyboard-focused');
+    </script>
+
+</body>
+</html>
